@@ -220,7 +220,11 @@ aws() {
 		# Login with the caller's original profile, not our forced default -
 		# must match plain `aws login` behavior exactly. Bind to the tty: callers
 		# like _awec2_find run us inside $(...), which would swallow its output.
-		AWS_PROFILE=$orig_profile command aws login </dev/tty >/dev/tty 2>&1 || return $?
+		# Unset, not empty: AWS_PROFILE="" means a profile literally named "".
+		(
+			if [[ -n "$orig_profile" ]]; then export AWS_PROFILE=$orig_profile; else unset AWS_PROFILE; fi
+			command aws login </dev/tty >/dev/tty 2>&1
+		) || return $?
 		command aws "$@"
 		return $?
 	fi
