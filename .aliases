@@ -218,6 +218,11 @@ aws() {
 		local ans
 		read "ans?aws session expired. Run 'aws login' and retry? [Y/n] "
 		[[ "$ans" == [nN]* ]] && return $rc
+		# Sign in to the console first so `aws login` can reuse that session.
+		# ponytail: bare console URL, the pasted signin link's PKCE/state params are one-shot.
+		local url='https://eu-north-1.console.aws.amazon.com/console/home?region=eu-north-1'
+		if (( $+commands[xdg-open] )); then xdg-open "$url"; else open "$url"; fi >/dev/null 2>&1
+		read "?Sign in to the AWS console in the browser, then press Enter "
 		# Login with the caller's original profile, not our forced default -
 		# must match plain `aws login` behavior exactly. Bind to the tty: callers
 		# like _awec2_find run us inside $(...), which would swallow its output.
