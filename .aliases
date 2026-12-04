@@ -1,5 +1,6 @@
 # External
 alias myip="curl https://ipinfo.io/"
+ipi() { curl -s "https://ipinfo.io/$1"; echo; }
 alias weather="curl https://wttr.in/"
 
 # System
