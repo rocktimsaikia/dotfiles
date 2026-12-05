@@ -38,7 +38,7 @@ Then go to [Linux](README-linux.md) or [macOS](README-macos.md) guide to finish 
 
 ## Global agent instructions
 
-Personal global memory for AI CLI agents lives at `.claude/CLAUDE.md`, shared across tools by symlink (set up by `./setup.sh`) — Claude Code reads via `~/.claude/CLAUDE.md`, Codex and others via `~/AGENTS.md`.
+Global agent instructions and other AI agent config (Claude Code, Copilot CLI) live in a separate private repo, linked into `$HOME` by its own setup script.
 
 ## License
 

@@ -40,16 +40,8 @@ for f in "$DOT"/.config/autostart/*.desktop; do
   link "$f" "$HOME/.config/autostart/$(basename "$f")"
 done
 
-# Claude Code (statusline only; settings.json and settings.local.json pick up
-# per-machine state and are gitignored, so they stay local and unlinked)
-link "$DOT/.claude/statusline.sh" "$HOME/.claude/statusline.sh"
-
-# Copilot CLI (settings.json only; config.json is auto-managed and machine-specific)
-link "$DOT/.copilot/settings.json" "$HOME/.copilot/settings.json"
-
-# Global agent instructions (Claude Code via ~/.claude/CLAUDE.md, Codex/others via ~/AGENTS.md)
-link "$DOT/.claude/CLAUDE.md" "$HOME/AGENTS.md"
-link "$DOT/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+# AI agent config (Claude Code, Copilot CLI, ~/AGENTS.md) lives in dotfiles-private,
+# linked by its setup-configs.sh.
 
 # Fonts (platform-specific)
 case "$(uname)" in

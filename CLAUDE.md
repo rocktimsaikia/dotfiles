@@ -49,7 +49,7 @@ exec zsh
 
 **Platform-specific config:** Linux-only env/PATH in `zshrc.linux`, macOS-only in `zshrc.macos`. Cross-platform in `.zshrc`.
 
-**AI agent skills:** live in separate private repo `~/dotfiles-private` (github.com/rocktimsaikia/dotfiles-private), not in dotfiles. Skills sit under `skills/<name>/SKILL.md` there. Add one and run `~/dotfiles-private/setup-skills.sh` to sync to all CLI agents (Codex, Claude, Copilot CLI).
+**AI agent skills and config:** live in separate private repo `~/dotfiles-private` (github.com/rocktimsaikia/dotfiles-private), not in dotfiles. Skills sit under `skills/<name>/SKILL.md` there. Add one and run `~/dotfiles-private/setup-skills.sh` to sync to all CLI agents (Codex, Claude, Copilot CLI). Claude Code settings/hooks/statusline, global `CLAUDE.md`/`AGENTS.md` and Copilot settings live there too, linked by `setup-configs.sh`. Only this repo's own `.claude/settings.local.json` (gitignored) stays here.
 
 ## Conventions in this repo
 

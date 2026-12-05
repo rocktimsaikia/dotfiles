@@ -14,7 +14,7 @@ Install guide for Ubuntu/Debian Linux. For macOS see [README-macos.md](README-ma
   - [Node.js Ecosystem](#nodejs-ecosystem)
   - [GNOME Extension Manager](#gnome-extension-manager)
   - [Custom Scripts and Fonts](#custom-scripts-and-fonts)
-  - [Claude Code Statusline](#claude-code-statusline)
+  - [AI Agent Config](#ai-agent-config)
 - [Post-Installation](#post-installation)
 - [Troubleshooting](#troubleshooting)
 
@@ -38,7 +38,7 @@ git clone --recurse-submodules https://github.com/rocktimsaikia/dotfiles
 
 ### Quick setup
 
-Run setup script, makes all symlinks at once (home dotfiles, `.config/*`, `bin`, Claude Code config, global agent instructions, fonts):
+Run setup script, makes all symlinks at once (home dotfiles, `.config/*`, `bin`, fonts):
 
 ```bash
 cd ~/dotfiles && ./setup.sh
@@ -276,31 +276,9 @@ ln -sf ~/dotfiles/.local/share/fonts ~/.local/share
 fc-cache -f -v
 ```
 
-### Claude Code Statusline
+### AI Agent Config
 
-Custom [Claude Code](https://claude.com/claude-code) statusline at `.claude/statusline.sh`, activated by `statusLine` block in `.claude/settings.json`. Both files tracked in repo, activated by symlink.
-
-1. Install `jq` (parses statusline JSON — without it script falls back to slower bash parsing, drops some fields):
-```bash
-sudo apt install jq
-```
-
-2. Symlink config into `~/.claude/`:
-```bash
-mkdir -p ~/.claude
-ln -sf ~/dotfiles/.claude/statusline.sh ~/.claude/statusline.sh
-ln -sf ~/dotfiles/.claude/settings.json ~/.claude/settings.json
-```
-
-**Note**: If `~/.claude/settings.json` already exists as real file (not symlink), back it up first (`mv ~/.claude/settings.json ~/.claude/settings.json.bak`) — else `-f` overwrites it and you lose machine-specific settings. Per-machine overrides belong in `~/.claude/settings.local.json`, which is gitignored.
-
-3. Restart Claude Code — new statusline picked up next launch.
-
-4. Symlink global agent instructions (shared by Claude Code via `~/.claude/CLAUDE.md` and Codex/others via `~/AGENTS.md`):
-```bash
-ln -sf ~/dotfiles/.claude/CLAUDE.md ~/AGENTS.md
-ln -sf ~/AGENTS.md ~/.claude/CLAUDE.md
-```
+Claude Code settings, hooks, statusline, global agent instructions (`~/.claude/CLAUDE.md`, `~/AGENTS.md`) and Copilot CLI settings live in the private `dotfiles-private` repo. Its `setup-configs.sh` symlinks them into `$HOME`.
 
 ## Post-Installation
 
