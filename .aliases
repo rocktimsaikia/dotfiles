@@ -23,6 +23,13 @@ tnc() {
 	}
 	tmux -u attach -t "=$s"
 }
+# Pick an active tmux session with fzf and enter it (switches client when already inside tmux)
+tls() {
+	local s
+	s=$(tmux ls -F '#S' 2>/dev/null | fzf --height=40% --reverse --prompt='tmux> ' \
+		--preview 'tmux capture-pane -ept {}' --preview-window=right:60%) || return
+	if [[ -n $TMUX ]]; then tmux switch-client -t "=$s"; else tmux -u attach -t "=$s"; fi
+}
 alias remove="sudo apt-get --purge autoremove"
 # Secret code lives in ~/.croc-code (untracked): echo "<code>" > ~/.croc-code && chmod 600 ~/.croc-code
 alias croc='croc $(cat ~/.croc-code)'
