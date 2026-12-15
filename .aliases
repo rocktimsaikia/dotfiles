@@ -178,7 +178,7 @@ alias redash="google-chrome https://redash.codingal.com/ > /dev/null 2>&1 &"
 alias wiki="google-chrome https://github.com/Codingal/main/wiki > /dev/null 2>&1 &"
 
 alias yt-music="yt-dlp -x --audio-format mp3 --audio-quality 0 -o '$HOME/Downloads/%(title)s.%(ext)s'"
-alias yt-video="yt-dlp --no-playlist -f 'bestvideo+bestaudio/best' --merge-output-format mp4 -o '$HOME/Downloads/%(title)s.%(ext)s'"
+alias yt-video="yt-dlp --no-playlist -f 'bestvideo[height<=1080][format_note!*=Premium]+bestaudio/best[height<=1080][format_note!*=Premium]' --merge-output-format mp4 -o '$HOME/Downloads/%(title)s.%(ext)s'"
 
 alias dm="drop-migrations"
 
@@ -187,7 +187,11 @@ alias grsn='git restore --staged $(git status --porcelain | grep "^A" | awk "{pr
 
 # AI skill sync (skills live in ~/dotfiles-private, separate repo)
 sync-ai-skills() {
-  [[ -x ~/dotfiles-private/setup-skills.sh ]] && ~/dotfiles-private/setup-skills.sh >/dev/null
+  local src=~/dotfiles-private/skills stamp=~/.cache/ai-skills-synced
+  [[ -x ~/dotfiles-private/setup-skills.sh ]] || return 0
+  # Skip unless a skill dir was added, removed, renamed or had files added/removed since last sync.
+  [[ -f $stamp && -z $(find $src -maxdepth 1 -type d -newer $stamp -print -quit) ]] && return 0
+  ~/dotfiles-private/setup-skills.sh >/dev/null && mkdir -p ~/.cache && touch $stamp
 }
 
 # Claude CLI
