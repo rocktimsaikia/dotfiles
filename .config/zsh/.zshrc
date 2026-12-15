@@ -58,7 +58,17 @@ export NVM_DIR="$HOME/.nvm"
 # and let nvm re-add whatever `default` points at.
 path=("${(@)path:#$NVM_DIR/versions/node/*/bin}")
 unset NVM_BIN NVM_INC
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+# ponytail: lazy nvm (~0.3s saved). Put the `default` alias's node on PATH by
+# following alias files (default -> lts/* -> lts/<name> -> vX.Y.Z), newest
+# installed of that major wins. nvm.sh loads on first `nvm` call.
+() {
+    local v=default
+    repeat 5; do [[ -f $NVM_DIR/alias/$v ]] && v=$(<$NVM_DIR/alias/$v); done
+    local -a bins=($NVM_DIR/versions/node/${v%%.*}.*/bin(N/nOn))
+    (( $#bins )) || bins=($NVM_DIR/versions/node/*/bin(N/nOn)) # e.g. default=node
+    (( $#bins )) && path=($bins[1] $path)
+}
+nvm() { unfunction nvm; \. "$NVM_DIR/nvm.sh"; nvm "$@"; }
 
 # Nudge to run `nodeup` when node/global packages haven't been refreshed in 30 days.
 # ponytail: mtime check only, no network on shell start.
