@@ -22,9 +22,7 @@ export LANG='en_US.UTF-8'
 source "$HOME/.aliases"
 
 # Keep AI agent skill links in sync with ~/dotfiles-private (separate repo).
-if [[ -x "$HOME/dotfiles-private/setup-skills.sh" ]]; then
-    "$HOME/dotfiles-private/setup-skills.sh" >/dev/null 2>&1 || true
-fi
+sync-ai-skills 2>/dev/null
 
 # *** Keybindings ***
 # Use emacs keybindings
