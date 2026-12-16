@@ -9,8 +9,17 @@ source "$ZDOTDIR/antidote/antidote.zsh"
 antidote load
 
 # History configuration
-HISTSIZE=10000         # Number of commands to keep in memory
-SAVEHIST=10000         # Number of commands to save in the history file
+# The file lives outside $ZDOTDIR on purpose: that folder is this public repo, and history holds
+# hostnames, paths and the odd pasted secret.
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+[[ -d ${HISTFILE:h} ]] || mkdir -p -m 700 "${HISTFILE:h}"
+HISTSIZE=50000         # Number of commands to keep in memory
+SAVEHIST=50000         # Number of commands to save in the history file
+setopt EXTENDED_HISTORY       # save a timestamp and duration with each command
+setopt INC_APPEND_HISTORY     # write each command as it runs, not at shell exit
+setopt SHARE_HISTORY          # see commands from other open shells (tmux panes)
+setopt HIST_IGNORE_DUPS       # skip a command identical to the one before it
+setopt HIST_IGNORE_SPACE      # a command starting with a space is not saved
 
 # Default editor
 export EDITOR=nvim
