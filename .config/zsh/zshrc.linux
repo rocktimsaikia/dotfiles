@@ -35,6 +35,18 @@ function cd() {
 # (copies drift). Docker is unaffected - compose sets its own ENV_PATH.
 export ENV_PATH="$HOME/main/api/.env"
 
+# AWS: `aws login` opens in Chrome incognito. Normal Chrome keeps dead AWS
+# console cookies, and the "continue with active session" card then 400s
+# (open AWS bug: github.com/aws/aws-cli/issues/10186). Incognito has no stale
+# cookies, so it goes straight to the login form. Other aws commands untouched.
+aws() {
+	if [[ $1 == login ]]; then
+		BROWSER="google-chrome --incognito %s" command aws "$@"
+	else
+		command aws "$@"
+	fi
+}
+
 # Go
 export PATH="$HOME/.local/go/bin:$PATH"
 export PATH="$HOME/go/bin:$PATH"
