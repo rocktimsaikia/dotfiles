@@ -257,7 +257,7 @@ macOS picks up new fonts automatically — no cache refresh command is needed.
 
 ### AI Agent Config
 
-Claude Code settings, hooks, statusline, global agent instructions (`~/.claude/CLAUDE.md`, `~/AGENTS.md`) live in the private `dotfiles-private` repo. Its `setup-configs.sh` symlinks them into `$HOME`.
+Claude Code hooks, statusline, global agent instructions (`~/.claude/CLAUDE.md`, `~/AGENTS.md`) live in the private `dotfiles-private` repo. Its `setup-configs.sh` symlinks them into `$HOME`.
 
 ## Post-Installation
 
