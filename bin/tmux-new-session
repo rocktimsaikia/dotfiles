@@ -50,7 +50,7 @@ if [[ -n $existing ]]; then
 	printf '\033[38;5;179m%d %s already in this dir: %s\033[0m\n' "$#" "$label" "$*" >&2
 fi
 
-printf 'New session name [%s-N]: %s-' "$prefix" "$prefix" >&2
+printf 'New session name [%s, %s-2, ...]: %s-' "$prefix" "$prefix" "$prefix" >&2
 
 # ponytail: hand-rolled read so Esc can cancel; plain `read` can't see it.
 suffix=""
@@ -75,13 +75,13 @@ while IFS= read -rsn1 key; do
 done
 printf '\n' >&2
 
-# No name -> prefix-1, prefix-2, ... ; named collision gets the same treatment.
+# No name -> prefix, prefix-2, prefix-3, ... ; named collision gets the same treatment.
 if [[ -z $suffix ]]; then
-	n=1
-	while tmux has-session -t "=$prefix-$n" 2>/dev/null; do
-		n=$((n + 1))
+	session_name=$prefix
+	n=2
+	while tmux has-session -t "=$session_name" 2>/dev/null; do
+		session_name="$prefix-$((n++))"
 	done
-	session_name="$prefix-$n"
 else
 	session_name="$prefix-$suffix"
 	n=2
