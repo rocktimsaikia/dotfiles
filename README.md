@@ -38,7 +38,7 @@ Then go to [Linux](README-linux.md) or [macOS](README-macos.md) guide to finish 
 
 ## Global agent instructions
 
-Global agent instructions and other AI agent config (Claude Code, Copilot CLI) live in a separate private repo, linked into `$HOME` by its own setup script.
+Global agent instructions and other AI agent config (Claude Code) live in a separate private repo, linked into `$HOME` by its own setup script.
 
 ## License
 

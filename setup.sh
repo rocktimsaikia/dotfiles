@@ -40,7 +40,7 @@ for f in "$DOT"/.config/autostart/*.desktop; do
   link "$f" "$HOME/.config/autostart/$(basename "$f")"
 done
 
-# AI agent config (Claude Code, Copilot CLI, ~/AGENTS.md) lives in dotfiles-private,
+# AI agent config (Claude Code, ~/AGENTS.md) lives in dotfiles-private,
 # linked by its setup-configs.sh.
 
 # Fonts (platform-specific)
