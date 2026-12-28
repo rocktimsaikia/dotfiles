@@ -349,3 +349,15 @@ alias research="feynman"
 
 # Copy a file's contents to the clipboard: copy <path>
 copy() { [ -n "$1" ] || { echo "copy: need a file" >&2; return 1; }; clipcopy < "$1" && echo "✅ copied ($(wc -c < "$1" | tr -d " ") bytes)"; }
+
+# Turn ad blocking (AdGuard on the home server) on/off for this Mac's Wi-Fi.
+# Off needs no network, so it always works when websites stop loading.
+adblock() {
+  local ip
+  if [[ $(networksetup -getdnsservers Wi-Fi) == *"aren't any"* ]]; then
+    ip=$(tailscale ip -4 homeserver) || { echo "Ad blocking is still OFF: can't find homeserver, is Tailscale on?" >&2; return 1; }
+    networksetup -setdnsservers Wi-Fi "$ip" && echo "Ad blocking is ON. If websites stop loading, run adblock again."
+  else
+    networksetup -setdnsservers Wi-Fi empty && echo "Ad blocking is OFF. Internet is back to normal."
+  fi
+}
