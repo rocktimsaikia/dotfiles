@@ -218,4 +218,4 @@ pick=$(
 [[ -n $pick ]] || exit 0
 sid=$(cut -f1 <<<"$pick")
 cwd=$(cut -f2 <<<"$pick")
-cd "$cwd" && exec claude --resume "$sid"
+cd "$cwd" && exec claude-wt --resume "$sid"

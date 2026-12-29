@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Run claude, then offer to delete the git worktree the session ended in, plus its
+# local branch. The `claude` function in .aliases and claude-sessions go through this.
+#
+# A session can move into a worktree midway, so the launch directory is not enough:
+# the SessionEnd hook (~/dotfiles-private/.claude/hooks/session-end-cwd.sh) writes the
+# final one to $CLAUDE_EXIT_CWD_FILE. No file content (`claude mcp ...`) = no prompt.
+
+CLAUDE_EXIT_CWD_FILE=$(mktemp) || exec claude "$@"
+export CLAUDE_EXIT_CWD_FILE
+trap 'rm -f "$CLAUDE_EXIT_CWD_FILE"' EXIT
+
+claude "$@"
+status=$?
+
+[[ -t 0 && -t 1 ]] || exit $status
+cwd=$(<"$CLAUDE_EXIT_CWD_FILE")
+[[ -n $cwd && -d $cwd ]] || exit $status
+
+# Only linked worktrees have a git dir of their own; a main checkout never prompts.
+gitdir=$(git -C "$cwd" rev-parse --absolute-git-dir 2>/dev/null) || exit $status
+common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir)
+[[ $gitdir != "$common" ]] || exit $status
+
+dir=$(git -C "$cwd" rev-parse --show-toplevel) || exit $status
+main=$(git -C "$dir" worktree list --porcelain | sed -n '1s/^worktree //p')
+branch=$(git -C "$dir" branch --show-current)
+default=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+case $branch in main | master | "${default#origin/}") keep_branch=1 ;; esac
+
+risks=()
+
+changes=$(git -C "$dir" status --porcelain) || risks+=("could not check for uncommitted changes")
+[[ -z $changes ]] || risks+=("$(wc -l <<<"$changes") uncommitted file(s)")
+
+pr=""
+if [[ -n $branch && -z ${keep_branch:-} ]]; then
+	pr=$(cd "$dir" && timeout 5 gh pr view "$branch" --json number,state,headRefOid \
+		--jq '"\(.number) \(.state) \(.headRefOid)"' 2>/dev/null)
+fi
+read -r pr_number pr_state pr_head <<<"$pr"
+
+# Commits that exist nowhere else. A squash-merged PR whose remote branch is gone looks
+# unpushed too, so it is fine when the PR was merged at exactly this commit.
+if [[ $pr_state != MERGED || $pr_head != "$(git -C "$dir" rev-parse HEAD)" ]]; then
+	unpushed=$(git -C "$dir" rev-list --count HEAD --not --remotes --exclude="$branch" --branches)
+	[[ $unpushed == 0 ]] || risks+=("${unpushed:-unknown number of} unpushed commit(s)")
+fi
+
+# Another session or dev server still working in there. Linux only: no /proc on macOS.
+# cd / so our own subshells do not count; $$ and the launching shell are skipped by pid.
+busy=$(cd / && for p in /proc/[0-9]*; do
+	c=$(readlink "$p/cwd" 2>/dev/null) || continue
+	[[ $c/ == "$dir"/* && ${p#/proc/} != "$$" && ${p#/proc/} != "$PPID" ]] &&
+		cat "$p/comm" 2>/dev/null
+done | sort -u | paste -sd, -)
+[[ -z $busy ]] || risks+=("still in use by: $busy")
+
+printf '\nWorktree: %s\nBranch:   %s\n' "$dir" "${branch:-(detached)}"
+[[ -z $pr_number ]] || printf 'PR:       #%s %s\n' "$pr_number" "${pr_state,,}"
+for r in "${risks[@]}"; do printf '\033[33mWarning:  %s\033[0m\n' "$r"; done
+
+what="this worktree and its branch"
+[[ -n $branch && -z ${keep_branch:-} ]] || what="this worktree"
+if ((${#risks[@]})); then
+	read -rp "Delete $what anyway? [y/N] " answer || exit $status
+	answer=${answer:-n}
+	force=(--force)
+else
+	read -rp "Delete $what? [Y/n] " answer || exit $status
+	answer=${answer:-y}
+	force=()
+fi
+[[ $answer == [yY] || $answer == [yY][eE][sS] ]] || { echo "Kept."; exit $status; }
+
+cd "$main" || exit $status
+if git worktree remove "${force[@]}" "$dir"; then
+	echo "Deleted worktree."
+	# -D: squash merges never look merged to git, and the checks above already ran.
+	[[ $what == "this worktree" ]] || git branch -D "$branch"
+fi
+exit $status
