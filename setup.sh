@@ -44,6 +44,8 @@ done
 # git clean filter (see .gitattributes) resets them to keep them out of diffs.
 git -C "$DOT" config filter.vicinae-shortcuts.clean "jq 'map(.openCount = 0 | del(.lastUsedAt))'"
 link "$DOT/.local/share/vicinae/shortcuts" "$HOME/.local/share/vicinae/shortcuts"
+# Script commands, run from Vicinae's root search
+link "$DOT/bin/review-pr" "$HOME/.local/share/vicinae/scripts/review-pr"
 
 # AI agent config (Claude Code, ~/AGENTS.md) lives in dotfiles-private,
 # linked by its setup-configs.sh.
