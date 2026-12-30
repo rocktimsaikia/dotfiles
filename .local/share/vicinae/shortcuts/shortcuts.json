@@ -1,0 +1,22 @@
+[
+  {
+    "id": "sct-bd0ac9225571",
+    "name": "My Codingal PRs",
+    "icon": "icon://omnicast/github?fill=primary-text",
+    "url": "https://github.com/Codingal/main/pulls?q=sort%3Aupdated-desc+is%3Apr+is%3Aopen+assignee%3Arocktimsaikia",
+    "app": "default",
+    "openCount": 0,
+    "createdAt": 1798627348,
+    "updatedAt": 1798627465
+  },
+  {
+    "id": "sct-d0067cadcd83",
+    "name": "My Codingal commits",
+    "icon": "icon://omnicast/github?fill=primary-text",
+    "url": "https://github.com/Codingal/main/commits/master/?author=rocktimsaikia",
+    "app": "default",
+    "openCount": 0,
+    "createdAt": 1798627395,
+    "updatedAt": 1798627453
+  }
+]

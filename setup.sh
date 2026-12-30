@@ -40,6 +40,11 @@ for f in "$DOT"/.config/autostart/*.desktop; do
   link "$f" "$HOME/.config/autostart/$(basename "$f")"
 done
 
+# Vicinae shortcuts. Vicinae updates usage stats in this file on every open, so a
+# git clean filter (see .gitattributes) resets them to keep them out of diffs.
+git -C "$DOT" config filter.vicinae-shortcuts.clean "jq 'map(.openCount = 0 | del(.lastUsedAt))'"
+link "$DOT/.local/share/vicinae/shortcuts" "$HOME/.local/share/vicinae/shortcuts"
+
 # AI agent config (Claude Code, ~/AGENTS.md) lives in dotfiles-private,
 # linked by its setup-configs.sh.
 
