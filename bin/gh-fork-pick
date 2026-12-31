@@ -11,23 +11,6 @@
 
 set -euo pipefail
 
-# fzf calls the script back with this to fill the preview pane: what would be
-# lost by deleting the fork (own commits, open PRs that would be closed).
-if [ "${1:-}" = --preview ]; then
-	info=$(gh api "repos/$2" --jq '[.default_branch, .owner.login, .parent.full_name // "-", .parent.default_branch // "-", .description // "-"] | @tsv')
-	IFS=$'\t' read -r branch owner parent pbranch desc <<<"$info"
-	printf '%s\n%s\n\nupstream: %s\n' "$2" "$desc" "$parent"
-	[ "$parent" != - ] || exit 0
-	gh api "repos/$parent/compare/$pbranch...$owner:$branch" \
-		--jq '"\(.ahead_by) ahead, \(.behind_by) behind (\(.ahead_by) = your own commits on the default branch)"' 2>/dev/null ||
-		echo "could not compare with upstream"
-	printf '\nbranches:\n'
-	gh api "repos/$2/branches?per_page=100" --jq '.[] | "  " + .name'
-	printf '\nyour open PRs upstream:\n'
-	gh pr list -R "$parent" --author "$owner" --json number,title --jq 'if length == 0 then "  none" else .[] | "  #\(.number) \(.title)" end'
-	exit 0
-fi
-
 rows=$(
 	gh repo list --fork --limit 1000 --json nameWithOwner,name,parent,stargazerCount,isArchived,pushedAt --jq '
 		sort_by(.pushedAt) | reverse | .[] |
@@ -58,9 +41,7 @@ picked=$(
 			--delimiter=$'\t' --with-nth=2.. \
 			--expect=ctrl-s,ctrl-a,ctrl-u,ctrl-x \
 			--header-lines=1 --header-first \
-			--header='Tab: mark   Enter: open   Ctrl-S: sync   Ctrl-A: archive   Ctrl-U: unarchive   Ctrl-X: delete' \
-			--preview "'$0' --preview {1}" \
-			--preview-window='down,45%,wrap,border-top'
+			--header='Tab: mark   Enter: open   Ctrl-S: sync   Ctrl-A: archive   Ctrl-U: unarchive   Ctrl-X: delete'
 ) || exit 0
 
 key=$(head -1 <<<"$picked")
