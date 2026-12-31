@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+
+# Pick your GitHub forks with fzf (Tab for multiple), then act on them:
+#   Enter   open in the browser
+#   Ctrl-S  sync default branch with upstream  (fast-forward only)
+#   Ctrl-A  archive                            (confirms)
+#   Ctrl-U  unarchive                          (confirms)
+#   Ctrl-X  delete                             (type "delete" to confirm)
+# Lists the forks of whichever account gh is logged in to.
+# Usage: gh-fork-pick [fzf-query]
+
+set -euo pipefail
+
+# fzf calls the script back with this to fill the preview pane: what would be
+# lost by deleting the fork (own commits, open PRs that would be closed).
+if [ "${1:-}" = --preview ]; then
+	info=$(gh api "repos/$2" --jq '[.default_branch, .owner.login, .parent.full_name // "-", .parent.default_branch // "-", .description // "-"] | @tsv')
+	IFS=$'\t' read -r branch owner parent pbranch desc <<<"$info"
+	printf '%s\n%s\n\nupstream: %s\n' "$2" "$desc" "$parent"
+	[ "$parent" != - ] || exit 0
+	gh api "repos/$parent/compare/$pbranch...$owner:$branch" \
+		--jq '"\(.ahead_by) ahead, \(.behind_by) behind (\(.ahead_by) = your own commits on the default branch)"' 2>/dev/null ||
+		echo "could not compare with upstream"
+	printf '\nbranches:\n'
+	gh api "repos/$2/branches?per_page=100" --jq '.[] | "  " + .name'
+	printf '\nyour open PRs upstream:\n'
+	gh pr list -R "$parent" --author "$owner" --json number,title --jq 'if length == 0 then "  none" else .[] | "  #\(.number) \(.title)" end'
+	exit 0
+fi
+
+rows=$(
+	gh repo list --fork --limit 1000 --json nameWithOwner,name,parent,stargazerCount,isArchived,pushedAt --jq '
+		sort_by(.pushedAt) | reverse | .[] |
+		[ .nameWithOwner, .name,
+			(if .parent then "\(.parent.owner.login)/\(.parent.name)" else "-" end),
+			.stargazerCount,
+			(if .isArchived then "archived" else "active" end),
+			(.pushedAt // "-")[:10] ] | @tsv'
+)
+
+[ -n "$rows" ] || {
+	echo "no forks" >&2
+	exit 0
+}
+
+# owner/name is what the actions need, so it rides along as a hidden first
+# column (--with-nth=2..) pasted on after column -t has aligned the rest.
+visible=$(printf 'FORK\tUPSTREAM\tSTARS\tSTATE\tPUSHED\n%s\n' "$(cut -f2- <<<"$rows")" | column -ts$'\t')
+
+# --expect makes fzf print the pressed key as the first line, then the selection.
+# fzf exits non-zero on Esc, which is not an error here.
+picked=$(
+	paste -d$'\t' <(
+		echo -
+		cut -f1 <<<"$rows"
+	) <(printf '%s\n' "$visible") |
+		fzf --multi --height=100% --reverse --query="${1:-}" \
+			--delimiter=$'\t' --with-nth=2.. \
+			--expect=ctrl-s,ctrl-a,ctrl-u,ctrl-x \
+			--header-lines=1 --header-first \
+			--header='Tab: mark   Enter: open   Ctrl-S: sync   Ctrl-A: archive   Ctrl-U: unarchive   Ctrl-X: delete' \
+			--preview "'$0' --preview {1}" \
+			--preview-window='down,45%,wrap,border-top'
+) || exit 0
+
+key=$(head -1 <<<"$picked")
+repos=$(tail -n +2 <<<"$picked" | cut -f1)
+[ -n "$repos" ] || exit 0
+
+# confirm <action> <answer that means yes>
+confirm() {
+	echo "$1:"
+	sed 's/^/  /' <<<"$repos"
+	read -rp "type '$2' to proceed: " ans
+	[ "$ans" = "$2" ]
+}
+
+# Keep going if one repo fails so the rest still run.
+run_each() {
+	local failed=""
+	for r in $repos; do
+		"$@" "$r" || failed+=" $r"
+	done
+	[ -z "$failed" ] || {
+		echo "failed:$failed" >&2
+		return 1
+	}
+}
+
+case $key in
+ctrl-s)
+	run_each gh repo sync
+	;;
+ctrl-a)
+	confirm archive y || exit 0
+	run_each gh repo archive --yes
+	;;
+ctrl-u)
+	confirm unarchive y || exit 0
+	run_each gh repo unarchive --yes
+	;;
+ctrl-x)
+	# Needs the delete_repo scope: gh auth refresh -s delete_repo
+	confirm "delete permanently" delete || exit 0
+	run_each gh repo delete --yes
+	;;
+*)
+	run_each gh repo view --web
+	;;
+esac
