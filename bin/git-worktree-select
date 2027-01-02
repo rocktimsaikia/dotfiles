@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 
-# Pick a git worktree with fzf and print its path.
+# Pick a git worktree with fzf and print its path. Works from any directory: lists
+# every repo's worktrees that sit next to the main checkout as <repo>-<short-name>,
+# the layout set in ~/.claude/CLAUDE.md. Others (.claude/worktrees/...) are left out.
 # cd can't happen from a subprocess, so the `gwt` alias wraps this (see .aliases).
 
 # Still sorted by last commit time, most recent first -- the timestamp is just
 # not shown.
 rows=$(
-	git worktree list | grep -vE '\[(master|main)\]$' | while read -r path _sha branch; do
-		branch=${branch//[\[\]]/}
+	# ponytail: only looks two levels under $HOME, add a glob if repos move deeper.
+	for gitfile in "$HOME"/*/.git "$HOME"/*/*/.git; do
+		# A linked worktree has a .git file, a main checkout has a .git directory.
+		[ -f "$gitfile" ] || continue
+		path=${gitfile%/.git}
+		common=$(git -C "$path" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || continue
+		[[ $path == "${common%/.git}"-* ]] || continue
+		branch=$(git -C "$path" branch --show-current)
+		branch=${branch:-(detached)}
 
 		# Branches look like rocktimsaikia/CE-8327, CE-8233 or
 		# ce-8309-rzp-payment-id-reference, so pull the first id-shaped token out
@@ -22,7 +31,7 @@ rows=$(
 
 		printf '%s\t%s\t%s\t%s\n' \
 			"$(git -C "$path" log -1 --format=%ct 2>/dev/null || echo 0)" \
-			"${path##*/}" \
+			"${path#"$HOME"/}" \
 			"$branch" \
 			"${title:-—}"
 	done | sort -rn | cut -f2-
@@ -38,7 +47,4 @@ picked=$(
 
 [ -n "$picked" ] || exit 0
 
-# Only the directory name is shown, so map it back to a full path. Compared as a
-# plain string rather than a pattern, since worktree names are arbitrary.
-git worktree list --porcelain | awk -v n="$picked" '
-	$1 == "worktree" { p = $2; sub(".*/", "", p); if (p == n) { print $2; exit } }'
+printf '%s\n' "$HOME/$picked"
