@@ -1,50 +1,123 @@
 #!/usr/bin/env bash
 
-# Pick a git worktree with fzf and print its path. Works from any directory: lists
-# every repo's worktrees that sit next to the main checkout as <repo>-<short-name>,
-# the layout set in ~/.claude/CLAUDE.md. Others (.claude/worktrees/...) are left out.
-# cd can't happen from a subprocess, so the `gwt` alias wraps this (see .aliases).
+# Pick git worktrees with fzf (Tab for multiple), then act on them:
+#   Enter   enter it: prints the path, the `gwt` alias does the cd (see .aliases)
+#   Ctrl-X  delete, along with the local branch (confirms)
+# Works from any directory: lists every repo's worktrees that sit next to the main
+# checkout as <repo>-<short-name>, the layout set in ~/.claude/CLAUDE.md. Others
+# (.claude/worktrees/...) are left out. Most recent commit first.
+#
+# stdout is only ever the directory to cd to, everything else goes to stderr.
 
-# Still sorted by last commit time, most recent first -- the timestamp is just
-# not shown.
+main_of() {
+	local common
+	common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+		printf '%s\n' "${common%/.git}"
+}
+
 rows=$(
 	# ponytail: only looks two levels under $HOME, add a glob if repos move deeper.
 	for gitfile in "$HOME"/*/.git "$HOME"/*/*/.git; do
 		# A linked worktree has a .git file, a main checkout has a .git directory.
 		[ -f "$gitfile" ] || continue
 		path=${gitfile%/.git}
-		common=$(git -C "$path" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || continue
-		[[ $path == "${common%/.git}"-* ]] || continue
+		main=$(main_of "$path") || continue
+		[[ $path == "$main"-* ]] || continue
 		branch=$(git -C "$path" branch --show-current)
-		branch=${branch:-(detached)}
-
-		# Branches look like rocktimsaikia/CE-8327, CE-8233 or
-		# ce-8309-rzp-payment-id-reference, so pull the first id-shaped token out
-		# and normalise its case. Falls back to the directory name, which is what
-		# `wt` names after the issue. Titles come from the cache, so this is only
-		# slow the first time a worktree is seen.
-		# grep -m1 caps lines, not matches, and the id usually appears in both the
-		# branch and the directory -- so take the first match explicitly.
-		id=$(grep -oiE '[a-z]+-[0-9]+' <<<"$branch/${path##*/}" | head -1)
-		title=$(linear-title "${id^^}" 2>/dev/null) || title=""
-		title=${title:0:60}
-
 		printf '%s\t%s\t%s\t%s\n' \
 			"$(git -C "$path" log -1 --format=%ct 2>/dev/null || echo 0)" \
-			"${path#"$HOME"/}" \
-			"$branch" \
-			"${title:-—}"
+			"$path" "${path#"$HOME"/}" "${branch:-(detached)}"
 	done | sort -rn | cut -f2-
 )
 
-[ -n "$rows" ] || exit 0
+[ -n "$rows" ] || {
+	echo "no worktrees" >&2
+	exit 0
+}
 
-# Header goes through column -t with the data so the two line up on their own.
+# The full path rides along as a hidden first column (--with-nth=2..), pasted on
+# after column -t has aligned the rest.
+visible=$(printf 'WORKTREE\tBRANCH\n%s\n' "$(cut -f2- <<<"$rows")" | column -ts$'\t')
+
+# --expect makes fzf print the pressed key as the first line, then the selection.
 picked=$(
-	printf 'WORKTREE\tBRANCH\tLINEAR\n%s\n' "$rows" | column -ts$'\t' |
-		fzf --height=40% --reverse --header-lines=1 | awk '{print $1}'
-)
+	paste -d$'\t' <(
+		echo -
+		cut -f1 <<<"$rows"
+	) <(printf '%s\n' "$visible") |
+		fzf --multi --height=40% --reverse \
+			--delimiter=$'\t' --with-nth=2.. --expect=ctrl-x \
+			--header-lines=1 --header-first \
+			--header='Enter: open   Tab: mark   Ctrl-X: delete'
+) || exit 0
 
-[ -n "$picked" ] || exit 0
+key=$(head -1 <<<"$picked")
+mapfile -t paths < <(tail -n +2 <<<"$picked" | cut -f1)
+[ -n "${paths[0]:-}" ] || exit 0
 
-printf '%s\n' "$HOME/$picked"
+if [ "$key" != ctrl-x ]; then
+	printf '%s\n' "${paths[0]}"
+	exit 0
+fi
+
+# Commits that no remote and no other local branch has.
+own_commits() {
+	git -C "$1" rev-list --count HEAD --not --remotes --exclude="$2" --branches 2>/dev/null || echo "?"
+}
+
+answer_needed=y
+echo "Delete:" >&2
+for path in "${paths[@]}"; do
+	branch=$(git -C "$path" branch --show-current)
+	warn=""
+	if changes=$(git -C "$path" status --porcelain 2>/dev/null); then
+		[ -z "$changes" ] || warn+=", $(wc -l <<<"$changes" | tr -d ' ') uncommitted file(s) will be lost"
+	else
+		warn+=", could not check for uncommitted changes"
+	fi
+	own=$(own_commits "$path" "$branch")
+	[[ -n $branch || $own == 0 ]] || warn+=", $own commit(s) on no branch will be lost"
+	# Another session or dev server working in there. Idle shells do not count.
+	# Linux only: no /proc on macOS.
+	busy=$(for p in /proc/[0-9]*; do
+		[[ $(readlink "$p/cwd" 2>/dev/null)/ == "$path"/* ]] && cat "$p/comm" 2>/dev/null
+	done | grep -vxE 'zsh|bash|cat|grep|sort|paste|git-worktree-se' | sort -u | paste -sd' ' -)
+	[ -z "$busy" ] || warn+=", in use by: $busy"
+
+	printf '  %s  (%s)\n' "${path#"$HOME"/}" "${branch:-detached}" >&2
+	if [ -n "$warn" ]; then
+		answer_needed=delete
+		printf '    \033[33mwarning: %s\033[0m\n' "${warn#, }" >&2
+	fi
+	[[ -z $branch || $own == 0 ]] || echo "    branch is kept, it has $own unpushed commit(s)" >&2
+done
+
+read -rp "type '$answer_needed' to proceed: " answer
+[ "$answer" = "$answer_needed" ] || {
+	echo "Kept." >&2
+	exit 0
+}
+
+# Failures only print: a non-zero exit would make `gwt` skip the cd below.
+for path in "${paths[@]}"; do
+	main=$(main_of "$path") || continue
+	branch=$(git -C "$path" branch --show-current)
+	own=$(own_commits "$path" "$branch")
+	# Without warnings, no --force: git itself then refuses if files changed since.
+	force=()
+	[ "$answer_needed" = y ] || force=(--force)
+	inside=""
+	[[ $PWD/ == "$path"/* ]] && inside=1
+
+	git -C "$main" worktree remove "${force[@]}" "$path" >&2 || continue
+	echo "deleted ${path#"$HOME"/}" >&2
+	# The shell was in the worktree that just went away, so send it to the main checkout.
+	[ -z "$inside" ] || { cd "$main" && printf '%s\n' "$main"; }
+
+	# -D: squash merges never look merged to git, and $own already covers real loss.
+	case $branch in
+	"" | main | master) ;;
+	*) [ "$own" != 0 ] || git -C "$main" branch -D "$branch" >&2 ;;
+	esac
+done
+exit 0
